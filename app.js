@@ -907,6 +907,7 @@ setInterval(() => {
   refresh().then(renderSafe, () => { if (!S.offline) { S.offline = true; renderSafe(); } });
 }, 20000);
 setInterval(() => { if (!document.hidden && S.ready && ui.v === 'track' && ['pronto','saiu'].includes(order(ui.p.id)?.status)) renderSafe(); }, 5000);
+try { const lk = screen.orientation && screen.orientation.lock && screen.orientation.lock('portrait'); if (lk && lk.catch) lk.catch(() => {}); } catch (e) {}
 try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 
 /* ---------- início ---------- */

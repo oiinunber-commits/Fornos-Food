@@ -92,6 +92,7 @@ small{display:block;color:var(--mute);font-size:13px}
 <body>
 <div id="app"><p style="padding:40px;text-align:center;color:#888">Carregando o Fornos Food…</p></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="rot" role="alert"><svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#e8121b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><b>Vire o celular em pé</b><small>O Fornos Food funciona com o celular na vertical.</small></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
  <symbol id="a-pizza" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#D9892B"/><circle cx="32" cy="32" r="23" fill="#F7C548"/><path d="M32 9v46M9 32h46M16 16l32 32M48 16 16 48" stroke="#E0A435" stroke-width="1.6"/><g fill="#C62828"><circle cx="24" cy="22" r="4.2"/><circle cx="41" cy="25" r="4.2"/><circle cx="22" cy="40" r="4.2"/><circle cx="38" cy="42" r="4.2"/><circle cx="32" cy="32" r="3.6"/></g><g fill="#3E8E41"><circle cx="31" cy="19" r="1.8"/><circle cx="45" cy="36" r="1.8"/><circle cx="28" cy="47" r="1.8"/></g></symbol>
@@ -210,6 +211,14 @@ small{display:block;color:var(--mute);font-size:13px}
 .sheet{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:480px;max-height:88vh;overflow:auto;background:#141414;border-radius:22px 22px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));z-index:21;animation:up .2s ease-out}
 .sheet h2{font-size:20px;margin-bottom:6px}
 .sheet h3{font-size:14px;color:var(--mute);margin:16px 0 6px}
+#rot{display:none}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+#rot{display:grid;position:fixed;inset:0;z-index:60;background:#0b0b0b;place-items:center;align-content:center;gap:10px;text-align:center;padding:20px}
+#rot svg{animation:turn 1.6s ease-in-out infinite alternate}
+#rot b{font:900 italic 24px Montserrat,sans-serif}
+html,body{overflow:hidden}
+}
+@keyframes turn{from{transform:rotate(-90deg)}to{transform:rotate(0)}}
 @keyframes up{from{transform:translate(-50%,40px);opacity:0}}
 .opt{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border-radius:14px;background:var(--card2);margin:8px 0;border:1.5px solid transparent;cursor:pointer;width:100%;text-align:left}
 .opt:has(input:checked),.opt.on{border-color:var(--red)}
