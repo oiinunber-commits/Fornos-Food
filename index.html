@@ -217,7 +217,7 @@ small{display:block;color:var(--mute);font-size:13px}
 .opt span{flex:1}
 #toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-200%);background:#fff;color:#111;padding:12px 18px;border-radius:14px;font-weight:600;z-index:30;transition:transform .25s,opacity .25s,visibility .25s;max-width:calc(100% - 32px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;visibility:hidden;pointer-events:none}
 #toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
-@media (min-width:700px){
+@media (min-width:700px) and (min-height:600px){
 #app{max-width:1100px;padding-left:12px;padding-right:12px}
 .bnav{max-width:1100px}
 .login{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px;align-items:center;align-content:center;max-width:940px;margin:0 auto;min-height:100vh;min-height:100dvh}
@@ -229,8 +229,7 @@ small{display:block;color:var(--mute);font-size:13px}
 .narrow{max-width:640px;margin-left:auto;margin-right:auto}
 .shero{border-radius:0 0 22px 22px}
 }
-@media (min-width:1000px){#list,.grid2{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (orientation:landscape) and (max-height:560px){body .lhero{padding:4px 0 10px;gap:2px}body .lhero .mk{width:56px;height:56px}body .lhero .brand{font-size:28px}body .lhero .tag{font-size:14px;margin:0}body .shero{height:130px}body .shero .hero{width:100px;height:100px}body .banner{min-height:0}body .banner .big{width:96px;height:96px}}
+@media (min-width:1000px) and (min-height:600px){#list,.grid2{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .login{padding:20px 16px 40px}
 .lhero{display:grid;justify-items:center;gap:8px;padding:18px 0 22px;text-align:center}
 .lhero .mk{width:112px;height:112px}
@@ -255,7 +254,33 @@ body.busy #app [data-act]{pointer-events:none;opacity:.75}
 .splash .mk{width:96px;height:96px;animation:pulse 1.2s ease-in-out infinite alternate}
 @keyframes pulse{to{opacity:.55;transform:scale(.96)}}
 .login .tabs{margin:0 0 6px}
-.demo-tag{display:inline-block;font-size:12px;color:#ffcf5a;background:#3a2a05;border-radius:999px;padding:3px 10px;margin-top:6px}
+.ph{width:100%;height:100%;display:block;object-fit:cover}
+.thumb:has(.ph){padding:0;overflow:hidden}
+.cover{position:relative;display:grid;place-items:center;height:132px;overflow:hidden;width:100%}
+.cover .art{width:92px;height:92px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.cover em{position:absolute;left:10px;top:10px;padding:3px 10px;border-radius:999px;font:700 12px Inter,sans-serif;background:rgba(0,0,0,.75);color:#ddd}
+.cover em.on{background:#0c2a16;color:#6ee79a}
+.cover em.off{background:var(--red);color:#fff}
+.cover .fav{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.7);display:grid;place-items:center}
+.vcard{display:block;width:100%;margin-bottom:14px;border-radius:var(--r);background:var(--card);border:1px solid #242424;overflow:hidden;text-align:left}
+.vcard .info{padding:12px 14px 14px}
+.vcard .info b{font:800 17px/1.2 Montserrat,sans-serif}
+.vcard.off .cover{filter:grayscale(1);opacity:.6}
+.info strong s,.ofc strong s{color:#9a9a9a;font-weight:500;font-size:13px;margin-left:4px}
+.offers{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px 4px}
+.offers::-webkit-scrollbar{display:none}
+.ofc{flex:none;width:156px;display:grid;align-content:start;gap:3px;padding:0 0 12px;border-radius:16px;background:var(--card);border:1px solid #242424;overflow:hidden;text-align:left}
+.ofc .cover{height:108px;margin-bottom:6px}
+.ofc>b,.ofc>small,.ofc>strong{padding:0 10px}
+.ofc>b{font-size:14.5px;line-height:1.25}
+.sell{display:flex;align-items:center;gap:14px;width:100%;margin-top:14px;color:var(--ink)}
+.sell>.ic:first-child{color:var(--red)}
+.phbox{display:grid;gap:10px;justify-items:center;margin:8px 0 4px}
+.phbox .cover{height:150px;border-radius:16px;background:var(--card2)}
+.phbox label{cursor:pointer}
+.shero:has(.ph){height:220px}
+.shero .ph.hero{position:absolute;inset:0;width:100%;height:100%;filter:none}
+.shero .ib{z-index:1}
 </style>
 <script src="vendor/supabase-2.120.0.js"></script>
 <script src="app.js"></script>

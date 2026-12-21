@@ -55,6 +55,7 @@ const IC = {
   pix:'M12 3l9 9-9 9-9-9z', card:'M2 5h20v14H2zM2 10h20', edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   swap:'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7', download:'M12 3v12M7 10l5 5 5-5M4 21h16',
   info:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v6M12 7.5v.5', map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
+  share:'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8', camera:'M4 7h4l2-3h4l2 3h4v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
   refresh:'M21 12a9 9 0 1 1-3-6.7M21 4v5h-5'
 };
 const ic = (n, s = 22) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -63,6 +64,9 @@ const ARTS = ['pizza','burger','fries','drink','acai','sweet','ice','sushi','pas
 const ARTN = {pizza:'Pizza', burger:'Lanche', fries:'Batata frita', drink:'Bebida', acai:'Açaí', sweet:'Doce', ice:'Cremosinho', sushi:'Japonesa', pastel:'Pastel', all:'Prato'};
 const art = (n, cls = '') => `<svg class="art ${cls}" viewBox="0 0 64 64" aria-hidden="true"><use href="#a-${ARTS.includes(n) ? n : 'all'}"/></svg>`;
 const bg = s => /^#[0-9a-f]{6}$/i.test(s?.bg || '') ? s.bg : '#2a1010';
+const photoUrl = p => /^[0-9a-f-]{36}\/[a-z0-9-]+\.jpg$/.test(p || '') ? `${SB_URL}/storage/v1/object/public/food-photos/${p}` : '';
+const pic = (photo, a, cls = '') => photoUrl(photo) ? `<img class="ph ${cls}" src="${photoUrl(photo)}" alt="" loading="lazy">` : art(a, cls);
+const priceTag = i => i.old > i.price ? `<strong>${money(i.price)} <s>${money(i.old)}</s></strong>` : `<strong>${money(i.price)}</strong>`;
 const CATS = ['Pizza','Lanches','Açaí','Doces','Japonesa','Bebidas','Marmitas'];
 
 /* ---------- estado ---------- */
@@ -93,15 +97,32 @@ const RL = {cliente:'Cliente', loja:'Loja', entregador:'Entregador', admin:'Admi
 const HOME = {cliente:'home', loja:'ldash', entregador:'crides', admin:'adash'};
 
 /* ---------- servidor ---------- */
-const mapStore = (r, items) => ({id:r.id, ownerId:r.owner_id, name:r.name, cat:r.cat, art:r.art, bg:r.bg, time:r.eta, phone:r.phone, addr:r.addr, pix:r.pix, open:!!r.open, status:r.status, rating:+r.rating, votes:r.votes,
-  items:(items[r.id] || []).map(i => ({id:i.id, name:i.name, desc:i.descr, price:+i.price, art:i.art, sec:i.sec, on:!!i.available}))});
+const mapStore = (r, items) => ({id:r.id, ownerId:r.owner_id, name:r.name, cat:r.cat, art:r.art, bg:r.bg, time:r.eta, phone:r.phone, addr:r.addr, pix:r.pix, open:!!r.open, status:r.status, rating:+r.rating, votes:r.votes, photo:r.photo || '',
+  items:(items[r.id] || []).map(i => ({id:i.id, name:i.name, desc:i.descr, price:+i.price, art:i.art, sec:i.sec, on:!!i.available, photo:i.photo || '', old:+i.old_price || 0}))});
 const mapOrder = r => ({id:r.id, code:r.code, storeId:r.store_id, clientId:r.client_id, customer:r.customer || {}, addr:r.addr || {}, items:(r.items || []).map(x => ({...x, price:+x.price, qty:+x.qty})),
   obs:r.obs || '', sub:+r.sub, fee:+r.fee, total:+r.total, pay:r.pay, change:+r.change, status:r.status, courierId:r.courier_id, courier:r.courier || null,
   t:Object.fromEntries(Object.entries(r.t || {}).map(([k, v]) => [k, ms(v)])), rate:r.rate, at:ms(r.created_at)});
 const mapCourier = r => ({id:r.user_id, name:r.name, phone:r.phone, vehicle:r.vehicle, plate:r.plate, pix:r.pix, status:r.status, online:!!r.online, rating:+r.rating, votes:r.votes});
 
+async function loadPublic() {
+  const q = await Promise.all([
+    sb.from('food_settings').select('pct,pix').eq('id', 1).maybeSingle(),
+    sb.from('food_hoods').select('name,fee,sort').order('sort'),
+    sb.from('food_stores').select('*').eq('status', 'ativa').order('created_at'),
+    sb.from('food_items').select('*').order('created_at')
+  ]);
+  const bad = q.find(r => r.error); if (bad) throw bad.error;
+  if (S.session) return;
+  const [cfg, hoods, stores, items] = q.map(r => r.data);
+  S.cfg = {pct:+(cfg?.pct ?? 10), pix:cfg?.pix || ''};
+  S.hoods = (hoods || []).map(h => ({name:h.name, fee:+h.fee}));
+  const by = {}; (items || []).forEach(i => (by[i.store_id] = by[i.store_id] || []).push(i));
+  S.stores = (stores || []).map(r => mapStore(r, by));
+  S.offline = false; fixCart(); buildUser();
+}
 async function refresh() {
-  if (!sb || !S.session) return;
+  if (!sb) return;
+  if (!S.session) return loadPublic();
   const uid = uidNow(), since = new Date(Date.now() - 35 * DAY).toISOString();
   const q = await Promise.all([
     sb.from('profiles').select('id,full_name,phone,email,is_blocked').eq('id', uid).maybeSingle(),
@@ -142,13 +163,13 @@ function fixCart() {
   const s = store(S.cart.storeId);
   if (!s) return;
   const n = S.cart.items.length;
-  S.cart.items = S.cart.items.map(x => { const i = s.items.find(y => y.id === x.id && y.on); return i ? {...x, name:i.name, price:i.price, art:i.art} : null; }).filter(Boolean);
+  S.cart.items = S.cart.items.map(x => { const i = s.items.find(y => y.id === x.id && y.on); return i ? {...x, name:i.name, price:i.price, art:i.art, photo:i.photo} : null; }).filter(Boolean);
   if (S.cart.items.length < n) toast('Alguns itens saíram do cardápio e foram tirados do carrinho');
   if (!S.cart.items.length) S.cart = null;
   saveCart();
 }
 function buildUser() {
-  const id = uidNow(); if (!id) { S.user = null; return; }
+  const id = uidNow(); if (!id) { S.user = {id:null, name:'', phone:'', role:'cliente', guest:true}; return; }
   const mode = store_('fornosfood:mode:' + id) || {};
   const mine = S.stores.filter(s => s.ownerId === id);
   let role = mode.role || 'cliente', storeId = mode.storeId || null;
@@ -174,6 +195,29 @@ async function call(fn, args, okMsg) {
     return null;
   } finally { setBusy(false); render(); }
 }
+/* diminui a foto no celular antes de enviar */
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const k = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('foto')), 'image/jpeg', .8));
+  } finally { URL.revokeObjectURL(url); }
+}
+async function uploadPhoto(storeId, file) {
+  if (busy) return null;
+  setBusy(true); toast('Enviando a foto…');
+  try {
+    let blob; try { blob = await shrink(file); } catch (e) { toast('Não deu para abrir essa foto. Tente outra.'); return null; }
+    const path = `${storeId}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}.jpg`;
+    const {error} = await sb.storage.from('food-photos').upload(path, blob, {contentType:'image/jpeg', cacheControl:'31536000'});
+    if (error) { toast(errMsg(error)); return null; }
+    return path;
+  } finally { setBusy(false); }
+}
+const dropPhoto = p => { sb.storage.from('food-photos').remove([p]).catch(() => {}); };
 function setBusy(on) { busy = on; document.body.classList.toggle('busy', on); }
 const soon = () => { clearTimeout(soonT); soonT = setTimeout(() => refresh().then(renderSafe, () => { S.offline = true; renderSafe(); }), 400); };
 function subscribe() {
@@ -192,7 +236,7 @@ function renderSafe() {
 }
 
 /* ---------- componentes ---------- */
-const roleChip = () => `<button class="chip" data-act="roles" aria-label="Trocar de perfil">${ic('swap',14)} ${esc(RL[S.user.role])}</button>`;
+const roleChip = () => S.user.guest ? `<button class="chip" data-act="login">${ic('user',14)} Entrar</button>` : `<button class="chip" data-act="roles" aria-label="Trocar de perfil">${ic('swap',14)} ${esc(RL[S.user.role])}</button>`;
 const top = (title, back, backId) => `<header class="top">${back ? `<button class="ib" data-act="go" data-v="${back}"${backId ? ` data-id="${esc(backId)}"` : ''} aria-label="Voltar">${ic('back')}</button>` : '<span class="ib0"></span>'}<h1>${esc(title)}</h1>${roleChip()}</header>`;
 const fld = (k, label, attrs = '') => `<label class="fld"><span>${label}</span><input class="in${ui.err[k] ? ' bad' : ''}" data-f="${k}" value="${esc(ui.f[k] ?? '')}" ${attrs}>${ui.err[k] ? `<em class="err">${esc(ui.err[k])}</em>` : ''}</label>`;
 const inp = (id, label, val, attrs = '') => `<label class="fld"><span>${label}</span><input class="in" id="${id}" value="${esc(val ?? '')}" ${attrs}></label>`;
@@ -207,7 +251,7 @@ const common = () => `<div class="menu">
   ${mi('about','info','Sobre o Fornos Food')}
   ${mi('logout','logout','Sair','', 'red')}
 </div><p class="note">Conectado como ${esc(S.session?.user?.email || '')}</p>`;
-const storeCard = s => `<button class="scard ${s.open ? '' : 'off'}" data-act="go" data-v="store" data-id="${s.id}"><span class="thumb" style="background:${bg(s)}">${art(s.art)}</span><span class="info"><b>${esc(s.name)}</b><small>${star} ${(+s.rating).toFixed(1)} · ${esc(s.cat)} · ${esc(s.time)} min</small><small>${s.open ? `Entrega a partir de ${money(minFee())}` : 'Fechada agora'}</small></span>${S.favs.includes(s.id) ? `<span class="fav">${ic('heart',18)}</span>` : ''}</button>`;
+const storeCard = s => `<button class="vcard ${s.open ? '' : 'off'}" data-act="go" data-v="store" data-id="${s.id}"><span class="cover" style="background:${bg(s)}">${pic(s.photo, s.art)}<em class="${s.open ? 'on' : ''}">${s.open ? 'Aberta' : 'Fechada'}</em>${S.favs.includes(s.id) ? `<i class="fav">${ic('heart',18)}</i>` : ''}</span><span class="info"><b>${esc(s.name)}</b><small>${s.votes ? `${star} ${(+s.rating).toFixed(1)} (${s.votes})` : 'Loja nova'} · ${esc(s.cat)}</small><small>${esc(s.time)} min · entrega a partir de ${money(minFee())}</small></span></button>`;
 function storeList() {
   const q = norm(ui.q.trim());
   const l = S.stores.filter(s => s.status === 'ativa' && (ui.cat === 'Todas' || s.cat === ui.cat) && (!q || norm(s.name).includes(q) || norm(s.cat).includes(q) || s.items.some(i => i.on && norm(i.name).includes(q))));
@@ -232,7 +276,7 @@ function vLogin() {
     <button class="btn" data-act="${tab === 'criar' ? 'signup' : 'signin'}">${tab === 'criar' ? 'Criar conta' : 'Entrar'}</button>
     ${tab === 'entrar' ? '<button class="link" data-act="forgot">Esqueci minha senha</button>' : ''}
   </section>
-  <a class="btn ghost" style="margin-top:14px" href="demo.html">Ver a demonstração sem cadastro</a>
+  <button class="btn ghost" style="margin-top:14px" data-act="guestback">Ver as lojas sem entrar</button>
   <p class="note">Com a mesma conta você pede comida, cadastra sua loja ou trabalha como entregador.</p>
   </div>`;
 }
@@ -240,8 +284,9 @@ const authMsg = e => { const m = String(e?.message || ''); if (/invalid login/i.
 
 /* ---------- cliente ---------- */
 function vHome() {
-  const cats = ['Todas','Pizza','Lanches','Açaí','Doces','Japonesa'];
-  const ca = {Todas:'all', Pizza:'pizza', Lanches:'burger', 'Açaí':'acai', Doces:'sweet', Japonesa:'sushi'};
+  const cats = ['Todas', ...CATS];
+  const ca = {Todas:'all', Pizza:'pizza', Lanches:'burger', 'Açaí':'acai', Doces:'sweet', Japonesa:'sushi', Bebidas:'drink', Marmitas:'all'};
+  const offers = S.stores.filter(s => s.status === 'ativa' && s.open).flatMap(s => s.items.filter(i => i.on && i.old > i.price).map(i => ({i, s}))).sort((a, b) => a.i.price / a.i.old - b.i.price / b.i.old).slice(0, 12);
   const live = S.orders.filter(o => o.clientId === S.user.id && ['novo','aceito','pronto','saiu'].includes(o.status));
   return `<header class="hh"><div class="loc">${ic('pin',20)}<div><small>Entregar em</small><b>Paragominas - PA</b></div></div><div class="row g8"><button class="ib" data-act="go" data-v="orders" aria-label="Meus pedidos">${ic('bell')}${live.length ? '<b class="dot"></b>' : ''}</button>${roleChip()}</div></header>
   <div class="pad">
@@ -249,8 +294,10 @@ function vHome() {
     ${live.map(o => `<button class="live" data-act="go" data-v="track" data-id="${o.id}">${ic('moto',26)}<span class="info"><b>Pedido #${o.code} · ${esc(store(o.storeId)?.name || '')}</b><small>${esc(stLabel(o))}</small></span>${ic('chev',18)}</button>`).join('')}
     <section class="banner"><div><p class="brand">Fornos <b>Food</b></p><h2>Pedido rápido, sabor em casa!</h2><button class="btn sm" data-act="scroll">Peça agora ${ic('chev',18)}</button></div>${art('burger','big')}</section>
     <div class="cats">${cats.map(c => `<button class="cat ${ui.cat === c ? 'on' : ''}" data-act="cat" data-c="${c}"><span>${art(ca[c])}</span>${c}</button>`).join('')}</div>
+    ${offers.length ? `<h3 class="sec">Ofertas de agora</h3><div class="offers">${offers.map(({i, s}) => `<button class="ofc" data-act="go" data-v="store" data-id="${s.id}"><span class="cover" style="background:${bg(s)}">${pic(i.photo, i.art)}<em class="off">-${Math.round((1 - i.price / i.old) * 100)}%</em></span><b>${esc(i.name)}</b><small>${esc(s.name)}</small>${priceTag(i)}</button>`).join('')}</div>` : ''}
     <h3 id="lojas" class="sec">Lojas em Paragominas</h3>
     <div id="list">${storeList()}</div>
+    ${S.stores.some(s => s.ownerId === uidNow() && uidNow()) ? '' : `<button class="card sell" data-act="sell">${ic('store',28)}<span class="info"><b>Tem uma loja?</b><small>Cadastre e venda pelo Fornos Food</small></span>${ic('chev',18)}</button>`}
   </div>`;
 }
 function vStore() {
@@ -258,12 +305,12 @@ function vStore() {
   if (!s || s.status !== 'ativa') return top('Loja', 'home') + '<p class="empty">Essa loja não está disponível.</p>';
   const tab = ui.tab || 'menu', fav = S.favs.includes(s.id);
   const secs = {}; s.items.filter(i => i.on).forEach(i => (secs[i.sec] = secs[i.sec] || []).push(i));
-  const menu = Object.keys(secs).length ? Object.entries(secs).map(([sec, items]) => `<h3 class="sec">${esc(sec)}</h3><div class="grid2">${items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.desc)}</small><strong>${money(i.price)}</strong></span><button class="add" data-act="add" data-s="${s.id}" data-id="${esc(i.id)}" ${s.open ? '' : 'disabled'} aria-label="Adicionar ${esc(i.name)}">${ic('plus')}</button></div>`).join('')}</div>`).join('') : '<p class="empty">Essa loja ainda não cadastrou o cardápio.</p>';
+  const menu = Object.keys(secs).length ? Object.entries(secs).map(([sec, items]) => `<h3 class="sec">${esc(sec)}</h3><div class="grid2">${items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${pic(i.photo, i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.desc)}</small>${priceTag(i)}</span><button class="add" data-act="add" data-s="${s.id}" data-id="${esc(i.id)}" ${s.open ? '' : 'disabled'} aria-label="Adicionar ${esc(i.name)}">${ic('plus')}</button></div>`).join('')}</div>`).join('') : '<p class="empty">Essa loja ainda não cadastrou o cardápio.</p>';
   const rev = `<div class="card" style="margin-top:12px"><p class="huge">${star.replace('width="14" height="14"', 'width="26" height="26"')} ${(+s.rating).toFixed(1)}</p><p class="mute">${pl(s.votes, 'avaliação', 'avaliações')}</p></div>`;
-  return `<div class="shero" style="background:${bg(s)}"><button class="ib fl" data-act="go" data-v="home" aria-label="Voltar">${ic('back')}</button><button class="ib fr ${fav ? 'red' : ''}" data-act="fav" data-id="${s.id}" aria-label="${fav ? 'Tirar dos favoritos' : 'Favoritar'}">${ic('heart')}</button>${art(s.art, 'hero')}</div>
+  return `<div class="shero" style="background:${bg(s)}"><button class="ib fl" data-act="go" data-v="home" aria-label="Voltar">${ic('back')}</button><button class="ib fr ${fav ? 'red' : ''}" data-act="fav" data-id="${s.id}" aria-label="${fav ? 'Tirar dos favoritos' : 'Favoritar'}">${ic('heart')}</button>${pic(s.photo, s.art, 'hero')}</div>
   <div class="pad">
-    <h1 class="sname">${esc(s.name)}</h1>
-    <p class="meta">${star} ${(+s.rating).toFixed(1)} (${s.votes}) · ${esc(s.cat)} · ${ic('clock',15)} ${esc(s.time)} min</p>
+    <div class="row sb g8"><h1 class="sname">${esc(s.name)}</h1><button class="btn sm ghost" data-act="share" data-id="${s.id}">${ic('share',16)} Enviar</button></div>
+    <p class="meta">${s.votes ? `${star} ${(+s.rating).toFixed(1)} (${s.votes})` : 'Loja nova'} · ${esc(s.cat)} · ${ic('clock',15)} ${esc(s.time)} min</p>
     ${s.open ? '' : '<p class="warn">Loja fechada agora. Dá para ver o cardápio, mas não dá para pedir.</p>'}
     <div class="tabs"><button class="${tab === 'menu' ? 'on' : ''}" data-act="tab" data-t="menu">Cardápio</button><button class="${tab === 'rev' ? 'on' : ''}" data-act="tab" data-t="rev">Avaliações</button></div>
     ${tab === 'menu' ? menu : rev}
@@ -274,7 +321,7 @@ function vCart() {
   const s = store(S.cart.storeId);
   return top('Meu carrinho', 'store', S.cart.storeId) + `<div class="pad narrow">
     <p class="from">Pedido em <b>${esc(s?.name || '')}</b></p>
-    ${S.cart.items.map(x => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(x.art)}</span><span class="info"><b>${esc(x.name)}</b><strong>${money(x.price * x.qty)}</strong></span><div class="qty"><button data-act="qty" data-id="${esc(x.id)}" data-n="-1" aria-label="${x.qty > 1 ? 'Diminuir' : 'Remover'}">${ic(x.qty > 1 ? 'minus' : 'trash', 18)}</button><span>${x.qty}</span><button data-act="qty" data-id="${esc(x.id)}" data-n="1" aria-label="Aumentar">${ic('plus',18)}</button></div></div>`).join('')}
+    ${S.cart.items.map(x => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${pic(x.photo, x.art)}</span><span class="info"><b>${esc(x.name)}</b><strong>${money(x.price * x.qty)}</strong></span><div class="qty"><button data-act="qty" data-id="${esc(x.id)}" data-n="-1" aria-label="${x.qty > 1 ? 'Diminuir' : 'Remover'}">${ic(x.qty > 1 ? 'minus' : 'trash', 18)}</button><span>${x.qty}</span><button data-act="qty" data-id="${esc(x.id)}" data-n="1" aria-label="Aumentar">${ic('plus',18)}</button></div></div>`).join('')}
     <button class="link" data-act="go" data-v="store" data-id="${esc(S.cart.storeId)}">${ic('plus',16)} Adicionar mais itens</button>
     <label class="lbl" for="cobs">Observação para a loja</label>
     <textarea id="cobs" class="in ta" data-cobs maxlength="300" placeholder="Ex.: sem cebola, mandar sachê de ketchup">${esc(S.cart.obs || '')}</textarea>
@@ -364,7 +411,7 @@ function vTrack() {
 }
 function vOrders() {
   const l = S.orders.filter(o => o.clientId === S.user.id).sort((a, b) => b.at - a.at);
-  return top('Meus pedidos') + `<div class="pad grid2">${l.length ? l.map(o => { const s = store(o.storeId); return `<button class="ocard" data-act="go" data-v="track" data-id="${o.id}"><span class="thumb" style="background:${bg(s)}">${art(s?.art)}</span><span class="info"><b>${esc(s?.name || 'Loja')}</b><small>#${o.code} · ${dm(o.at)} às ${hm(o.at)} · ${money(o.total)}</small>${pill(o)}</span>${ic('chev',18)}</button>`; }).join('') : `<div class="empty big">${art('all','emp')}<p>Você ainda não fez pedidos.</p><button class="btn" data-act="go" data-v="home">Fazer meu primeiro pedido</button></div>`}</div>`;
+  return top('Meus pedidos') + `<div class="pad grid2">${l.length ? l.map(o => { const s = store(o.storeId); return `<button class="ocard" data-act="go" data-v="track" data-id="${o.id}"><span class="thumb" style="background:${bg(s)}">${pic(s?.photo, s?.art)}</span><span class="info"><b>${esc(s?.name || 'Loja')}</b><small>#${o.code} · ${dm(o.at)} às ${hm(o.at)} · ${money(o.total)}</small>${pill(o)}</span>${ic('chev',18)}</button>`; }).join('') : `<div class="empty big">${art('all','emp')}<p>Você ainda não fez pedidos.</p><button class="btn" data-act="go" data-v="home">Fazer meu primeiro pedido</button></div>`}</div>`;
 }
 function vFavs() {
   const l = S.stores.filter(s => s.status === 'ativa' && S.favs.includes(s.id));
@@ -412,6 +459,8 @@ function vLDash() {
     <section class="card"><h3>Vendas dos últimos 7 dias</h3>
       <div class="bars">${days.map(x => `<div class="bar" title="${money(x.v)}"><span style="height:${Math.round(x.v / max * 100)}%"></span><small>${wd(x.d)}</small></div>`).join('')}</div>
       <p class="mute">Total: <b>${money(days.reduce((a, x) => a + x.v, 0))}</b></p></section>
+    <section class="card" style="margin-top:12px"><h3>Divulgue seu cardápio</h3><p class="mute">Mande o link para seus clientes. Eles veem tudo sem precisar criar conta.</p>
+      <div class="g2" style="margin-top:10px"><button class="btn ghost" data-act="copylink" data-id="${s.id}">${ic('copy',18)} Copiar link</button><button class="btn" data-act="share" data-id="${s.id}">${ic('share',18)} Enviar</button></div></section>
     <p class="note">Deixe o app aberto quando a loja estiver aberta: o aviso de pedido novo toca aqui.</p>
   </div>`;
 }
@@ -445,7 +494,7 @@ function vLMenu() {
   if (!s || s.status === 'pausada') return gateStore();
   return top('Cardápio') + `<div class="pad">
     <button class="btn" style="margin:6px 0 14px" data-act="iedit">${ic('plus')} Novo item</button>
-    ${s.items.length ? '<div class="grid2">' + s.items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.sec)} · ${money(i.price)}</small><small>${i.on ? 'Disponível' : 'Esgotado'}</small></span><button class="swb ${i.on ? 'is-on' : ''}" data-act="ion" data-id="${esc(i.id)}" role="switch" aria-checked="${i.on}" aria-label="Disponível: ${esc(i.name)}"><span class="sw"></span></button><button class="ib" data-act="iedit" data-id="${esc(i.id)}" aria-label="Editar ${esc(i.name)}">${ic('edit',18)}</button></div>`).join('') + '</div>' : '<p class="empty">Cadastre o primeiro item do seu cardápio.</p>'}
+    ${s.items.length ? '<div class="grid2">' + s.items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${pic(i.photo, i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.sec)} · ${money(i.price)}</small><small>${i.on ? 'Disponível' : 'Esgotado'}</small></span><button class="swb ${i.on ? 'is-on' : ''}" data-act="ion" data-id="${esc(i.id)}" role="switch" aria-checked="${i.on}" aria-label="Disponível: ${esc(i.name)}"><span class="sw"></span></button><button class="ib" data-act="iedit" data-id="${esc(i.id)}" aria-label="Editar ${esc(i.name)}">${ic('edit',18)}</button></div>`).join('') + '</div>' : '<p class="empty">Cadastre o primeiro item do seu cardápio.</p>'}
   </div>`;
 }
 function weeks(storeId, n = 4) {
@@ -470,6 +519,7 @@ function vLProfile() {
   if (!s) return gateStore();
   return top('Minha loja') + `<div class="pad narrow">
     <p class="mute">Situação: <b>${esc(STN[s.status] || s.status)}</b></p>
+    <div class="phbox"><span class="cover" style="background:${bg(s)}">${pic(s.photo, s.art)}</span><label class="btn sm ghost">${ic('camera',18)} ${s.photo ? 'Trocar foto da loja' : 'Colocar foto da loja'}<input type="file" id="p-photo" accept="image/*" hidden></label></div>
     ${inp('p-name', 'Nome da loja', s.name, 'maxlength="80"')}
     ${sel('p-cat', 'Categoria', CATS, s.cat)}
     ${inp('p-time', 'Tempo de entrega (min)', s.time, 'placeholder="30-40" maxlength="12"')}
@@ -554,7 +604,7 @@ function vADash() {
 function vAStores() {
   const l = S.stores.slice().sort((a, b) => (a.status === 'pendente' ? -1 : 0) - (b.status === 'pendente' ? -1 : 0));
   return top('Lojas') + `<div class="pad grid2">${l.map(s => { const w = weeks(s.id, 1)[0];
-    return `<article class="card ent"><div class="row"><span class="thumb" style="background:${bg(s)}">${art(s.art)}</span><span class="info"><b>${esc(s.name)}</b><small>${esc(s.cat)} · ${s.open ? 'aberta' : 'fechada'} · ${pl(s.items.length, 'item', 'itens')}</small><span class="pill ${esc(s.status)}">${esc(STN[s.status] || s.status)}</span></span><span class="row g8">${contact(s.phone)}</span></div>
+    return `<article class="card ent"><div class="row"><span class="thumb" style="background:${bg(s)}">${pic(s.photo, s.art)}</span><span class="info"><b>${esc(s.name)}</b><small>${esc(s.cat)} · ${s.open ? 'aberta' : 'fechada'} · ${pl(s.items.length, 'item', 'itens')}</small><span class="pill ${esc(s.status)}">${esc(STN[s.status] || s.status)}</span></span><span class="row g8">${contact(s.phone)}</span></div>
       ${s.status === 'pendente' ? `<div class="acts"><button class="btn sm ghost" data-act="sstat" data-id="${s.id}" data-s="removida">Recusar</button><button class="btn sm" data-act="sstat" data-id="${s.id}" data-s="ativa">Aprovar</button></div>` : `
       <p class="mute">Semana: ${pl(w.n, 'pedido', 'pedidos')} · ${money(w.v)} · taxa ${money(w.due)} ${w.due ? `<b class="${w.paid ? 'okc' : 'warnc'}">${w.paid ? 'paga' : 'pendente'}</b>` : ''}</p>
       <div class="acts">${w.due ? `<button class="btn sm ${w.paid ? 'ghost' : ''}" data-act="paid" data-id="${s.id}" data-w="${isoDay(w.ws)}" data-on="${w.paid ? '0' : '1'}">${w.paid ? 'Desmarcar pagamento' : 'Marcar como pago'}</button>` : ''}<button class="btn sm ghost" data-act="sstat" data-id="${s.id}" data-s="${s.status === 'pausada' ? 'ativa' : 'pausada'}">${s.status === 'pausada' ? 'Reativar' : 'Pausar'}</button><button class="btn sm ghost" data-act="sstat" data-id="${s.id}" data-s="removida">Remover</button></div>`}
@@ -641,11 +691,13 @@ function sheetHtml() {
   if (sh.t === 'item') {
     const s = myStore(), i = s?.items.find(x => x.id === sh.id) || {name:'', desc:'', price:'', sec:s?.items[0]?.sec || 'Cardápio', art:s?.art || 'all'};
     h = `<h2>${sh.id ? 'Editar item' : 'Novo item'}</h2>
+      <div class="phbox"><span class="cover" id="e-prev">${pic(i.photo, i.art)}</span><label class="btn sm ghost">${ic('camera',18)} ${i.photo ? 'Trocar foto' : 'Colocar foto'}<input type="file" id="e-photo" accept="image/*" hidden></label></div>
       ${inp('e-name', 'Nome', i.name, 'placeholder="Ex.: X-Salada" maxlength="80"')}
       ${inp('e-desc', 'Descrição', i.desc, 'placeholder="Ex.: Pão, carne, queijo e salada" maxlength="200"')}
       ${inp('e-price', 'Preço (R$)', i.price === '' ? '' : String(i.price).replace('.', ','), 'inputmode="decimal" placeholder="Ex.: 19,90"')}
+      ${inp('e-old', 'Preço antigo, se estiver em oferta (opcional)', i.old ? String(i.old).replace('.', ',') : '', 'inputmode="decimal" placeholder="Ex.: 24,90"')}
       ${inp('e-sec', 'Seção do cardápio', i.sec, 'placeholder="Ex.: Lanches" maxlength="40"')}
-      ${sel('e-art', 'Desenho', ARTS.map(a => [a, ARTN[a]]), i.art)}
+      ${sel('e-art', 'Desenho (aparece quando não tem foto)', ARTS.map(a => [a, ARTN[a]]), i.art)}
       <p class="err" id="e-err"></p>
       <div class="g2">${sh.id ? `<button class="btn ghost" data-act="idel" data-id="${esc(sh.id)}">Apagar</button>` : '<button class="btn ghost" data-act="close">Cancelar</button>'}<button class="btn" data-act="isave" data-id="${esc(sh.id || '')}">Salvar</button></div>`;
   }
@@ -676,8 +728,8 @@ function render() {
   const key = (S.user ? S.user.role : '') + '|' + ui.v + '|' + JSON.stringify(ui.p) + '|' + ui.tab, same = key === lastKey, y = window.scrollY;
   let html;
   if (!sb) html = `<div class="splash"><i class="mk"></i><p>Não deu para carregar o app. Confira a internet e abra de novo.</p><button class="btn" onclick="location.reload()">Tentar de novo</button></div>`;
-  else if (!S.session) { ui.v = 'login'; html = vLogin(); }
   else if (!S.ready || !S.user) html = vSplash();
+  else if (!S.session && !['home','store','cart'].includes(ui.v)) { if (ui.v !== 'login') { ui.next = {v:ui.v, p:ui.p}; ui.v = 'login'; ui.p = {}; ui.tab = 'entrar'; } html = vLogin(); }
   else {
     const role = S.user.role;
     if (!V[ui.v] || V[ui.v][0] !== role) { ui.v = HOME[role]; ui.p = {}; ui.tab = ''; }
@@ -685,11 +737,13 @@ function render() {
     try { body = V[ui.v][1](); } catch (err) { console.error(err); body = top('Ops') + `<div class="pad"><p class="empty">Algo deu errado nesta tela.</p><button class="btn" data-act="go" data-v="${HOME[role]}">Voltar ao início</button></div>`; }
     html = `${S.offline ? '<div class="offline">Sem conexão. Mostrando os últimos dados.</div>' : ''}<main>${body}</main>${nav(role)}${role === 'cliente' ? cartBar() : ''}`;
   }
-  app.innerHTML = html + (S.session || ui.sheet?.t === 'forgot' ? sheetHtml() : '');
+  app.innerHTML = html + sheetHtml();
   lastKey = key;
   if (same) window.scrollTo(0, y);
 }
 function go(v, p = {}) { ui.v = v; ui.p = p; ui.tab = ''; ui.err = {}; if (v === 'track' || (v === 'checkout' && !ui.f._i)) ui.f = {}; if (v !== 'acfg') ui.hoods = null; ui.sheet = null; render(); window.scrollTo(0, 0); }
+const storeLink = id => location.origin + location.pathname.replace(/index\.html$/, '') + '?loja=' + id;
+function needLogin(v, p) { ui.next = {v, p:p || {}}; ui.v = 'login'; ui.p = {}; ui.tab = 'entrar'; ui.err = {}; ui.info = ''; ui.sheet = null; render(); window.scrollTo(0, 0); }
 const val = id => (document.getElementById(id)?.value || '').trim();
 const readNum = id => { const v = num(document.getElementById(id)?.value); return isFinite(v) ? v : NaN; };
 function syncHoods() { if (!ui.hoods) return; ui.hoods = ui.hoods.map((h, i) => ({name:val('h-n-' + i), fee:readNum('h-f-' + i)})); }
@@ -769,11 +823,20 @@ const A = {
     setBusy(false); render(); toast(error ? errMsg(error) : 'Dados salvos');
   },
   /* cliente */
-  fav: d => call('food_set_fav', {p_store:d.id, p_on:!S.favs.includes(d.id)}),
+  login: () => needLogin(ui.v, ui.p),
+  guestback: () => { ui.next = null; go('home'); },
+  sell: () => { if (!S.session) return needLogin('sell', {}); ui.sheet = {t:'newstore'}; render(); },
+  share: async d => {
+    const s = store(d.id); if (!s) return; const url = storeLink(s.id), text = `Veja o cardápio de ${s.name} e peça pelo Fornos Food:`;
+    if (navigator.share) { try { await navigator.share({title:s.name, text, url}); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text + ' ' + url), '_blank', 'noopener');
+  },
+  copylink: async d => { try { await navigator.clipboard.writeText(storeLink(d.id)); toast('Link do cardápio copiado!'); } catch (e) { toast('Não deu para copiar. Use o botão Enviar.'); } },
+  fav: d => !S.session ? needLogin(ui.v, ui.p) : call('food_set_fav', {p_store:d.id, p_on:!S.favs.includes(d.id)}),
   add: d => {
     const s = store(d.s), i = s?.items.find(x => x.id === d.id); if (!s || !i) return;
     if (!s.open) return toast('Essa loja está fechada agora');
-    const put = () => { if (!S.cart) S.cart = {storeId:s.id, items:[], obs:''}; const ex = S.cart.items.find(x => x.id === i.id); if (ex) ex.qty = Math.min(50, ex.qty + 1); else S.cart.items.push({id:i.id, name:i.name, price:i.price, art:i.art, qty:1}); saveCart(); render(); toast(`${i.name} no carrinho`); };
+    const put = () => { if (!S.cart) S.cart = {storeId:s.id, items:[], obs:''}; const ex = S.cart.items.find(x => x.id === i.id); if (ex) ex.qty = Math.min(50, ex.qty + 1); else S.cart.items.push({id:i.id, name:i.name, price:i.price, art:i.art, photo:i.photo, qty:1}); saveCart(); render(); toast(`${i.name} no carrinho`); };
     if (S.cart && S.cart.storeId !== s.id && S.cart.items.length) return confirmBox('Trocar de loja?', 'Seu carrinho tem itens de outra loja. Quer limpar o carrinho e adicionar este item?', 'Limpar e adicionar', () => { S.cart = null; put(); });
     put();
   },
@@ -802,7 +865,7 @@ const A = {
   sendrate: async d => { if (!ui.f.rs) return toast('Toque nas estrelas para avaliar a loja'); const ok = await call('food_rate_order', {p_order:d.id, p_store:ui.f.rs, p_courier:ui.f.rc || null}, 'Obrigado pela avaliação!'); if (ok) { ui.f = {}; render(); } },
   again: d => {
     const o = order(d.id), s = store(o?.storeId); if (!o || !s || s.status !== 'ativa') return toast('Essa loja não está disponível');
-    const items = o.items.map(x => { const i = s.items.find(y => y.id === x.id && y.on); return i ? {id:i.id, name:i.name, price:i.price, art:i.art, qty:x.qty} : null; }).filter(Boolean);
+    const items = o.items.map(x => { const i = s.items.find(y => y.id === x.id && y.on); return i ? {id:i.id, name:i.name, price:i.price, art:i.art, photo:i.photo, qty:x.qty} : null; }).filter(Boolean);
     if (!items.length) return toast('Esses itens não estão mais no cardápio');
     S.cart = {storeId:s.id, items, obs:o.obs || ''}; saveCart(); go('cart');
   },
@@ -824,8 +887,17 @@ const A = {
     if (!(price > 0) || price >= 10000) { errEl.textContent = 'Digite um preço válido, ex.: 19,90'; return; }
     const it = s.items.find(x => x.id === d.id);
     const args = {p_store:s.id, p_id:d.id || null, p_name:name, p_descr:val('e-desc'), p_price:+price.toFixed(2), p_sec:val('e-sec') || 'Cardápio', p_art:val('e-art'), p_available:it ? it.on : true};
+    const oldTxt = val('e-old'), old = oldTxt ? num(oldTxt) : null;
+    if (oldTxt && !(old > price && old < 10000)) { errEl.textContent = 'O preço antigo precisa ser maior que o preço de agora'; return; }
+    const file = document.getElementById('e-photo')?.files[0];
+    let photo = it?.photo || '';
+    if (file) { const up = await uploadPhoto(s.id, file); if (!up) return; photo = up; }
     ui.sheet = null;
-    await call('food_save_item', args, 'Cardápio salvo');
+    const extra = photo !== (it?.photo || '') || (old || 0) !== (it?.old || 0);
+    const saved = await call('food_save_item', args, extra ? '' : 'Cardápio salvo');
+    if (!saved || !extra) return;
+    const ok = await call('food_item_extra', {p_id:saved.id, p_photo:photo, p_old_price:old ? +old.toFixed(2) : null}, 'Cardápio salvo');
+    if (ok && file && it?.photo) dropPhoto(it.photo);
   },
   idel: d => confirmBox('Apagar item?', 'Ele sai do cardápio. Pedidos antigos continuam salvos.', 'Apagar', () => call('food_delete_item', {p_id:d.id}, 'Item apagado'), true),
   savestore: () => {
@@ -893,17 +965,19 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.id === 'e-photo' && el.files[0]) { const b = document.getElementById('e-prev'), im = new Image(); im.className = 'ph'; im.onload = () => URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(el.files[0]); if (b) b.replaceChildren(im); return; }
+  if (el.id === 'p-photo' && el.files[0]) { const s = myStore(); if (s) uploadPhoto(s.id, el.files[0]).then(async p => { if (p && await call('food_store_photo', {p_store:s.id, p_photo:p}, 'Foto da loja salva') && s.photo) dropPhoto(s.photo); }); return; }
   if (el.dataset.f !== undefined) { ui.f[el.dataset.f] = el.value; if (el.hasAttribute('data-r')) { delete ui.err[el.dataset.f]; render(); } }
 });
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || S.session) return;
+  if (e.key !== 'Enter' || S.session || ui.v !== 'login') return;
   if (!S.session && (e.target.id === 'pw' || e.target.dataset?.f === 'email')) { e.preventDefault(); (ui.tab === 'criar' ? A.signup : A.signin)(); }
 });
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
 addEventListener('online', () => soon());
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.session) soon(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.ready && ui.v !== 'login') soon(); });
 setInterval(() => {
-  if (document.hidden || !S.session || !S.ready) return;
+  if (document.hidden || !S.ready || ui.v === 'login') return;
   refresh().then(renderSafe, () => { if (!S.offline) { S.offline = true; renderSafe(); } });
 }, 20000);
 setInterval(() => { if (!document.hidden && S.ready && ui.v === 'track' && ['pronto','saiu'].includes(order(ui.p.id)?.status)) renderSafe(); }, 5000);
@@ -917,7 +991,16 @@ async function afterLogin() {
   try { await refresh(); } catch (e) { S.offline = true; buildUser(); }
   subscribe();
   S.ready = true; if (!S.user) buildUser();
+  const nx = ui.next?.v === 'home' ? null : ui.next; ui.next = null; ui.err = {}; ui.info = ''; ui.f = {}; ui.tab = '';
+  if (nx) { if (nx.v === 'sell') { ui.v = 'home'; ui.sheet = {t:'newstore'}; } else { ui.v = nx.v; ui.p = nx.p; } if (S.user && S.user.role !== 'cliente') { keep_('fornosfood:mode:' + uidNow(), {role:'cliente'}); buildUser(); } }
   if (!V[ui.v]) ui.v = HOME[S.user?.role || 'cliente'];
+  render(); window.scrollTo(0, 0);
+}
+async function startGuest() {
+  S.ready = false; render();
+  try { await loadPublic(); } catch (e) { S.offline = true; buildUser(); }
+  if (S.session) return;
+  S.ready = true; if (!ui.v) ui.v = 'home';
   render();
 }
 async function boot() {
@@ -929,10 +1012,13 @@ async function boot() {
     const was = S.session?.user?.id, now = s?.user?.id;
     S.session = s;
     if (ev === 'PASSWORD_RECOVERY') { ui.sheet = {t:'newpw'}; }
-    if (was !== now) setTimeout(() => { if (now) afterLogin(); else { teardown(); render(); } }, 0);
+    if (was !== now) setTimeout(() => { if (now) afterLogin(); else { teardown(); startGuest(); } }, 0);
     else if (ev === 'PASSWORD_RECOVERY') setTimeout(render, 0);
   });
-  if (session) await afterLogin(); else render();
+  const link = new URLSearchParams(location.search).get('loja');
+  if (/^[0-9a-f-]{36}$/i.test(link || '')) { if (session) ui.next = {v:'store', p:{id:link}}; else { ui.v = 'store'; ui.p = {id:link}; } }
+  if (link) try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  if (session) await afterLogin(); else await startGuest();
 }
 render();
 boot();

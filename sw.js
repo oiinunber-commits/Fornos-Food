@@ -1,7 +1,7 @@
 // Fornos Food: guarda os arquivos do app no celular para abrir rápido.
 // Os dados (pedidos, lojas, login) sempre vêm direto do servidor e nunca ficam guardados aqui.
-const CACHE = 'fornosfood-v2';
-const FILES = ['./', './index.html', './app.js', './vendor/supabase-2.120.0.js', './manifest.json', './demo.html',
+const CACHE = 'fornosfood-v3';
+const FILES = ['./', './index.html', './app.js', './vendor/supabase-2.120.0.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
