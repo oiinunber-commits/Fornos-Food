@@ -215,8 +215,9 @@ small{display:block;color:var(--mute);font-size:13px}
 .opt:has(input:checked),.opt.on{border-color:var(--red)}
 .opt input{accent-color:var(--red);width:20px;height:20px;flex:none}
 .opt span{flex:1}
-#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);background:#fff;color:#111;padding:12px 18px;border-radius:14px;font-weight:600;z-index:30;transition:transform .25s;max-width:calc(100% - 32px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4)}
-#toast.show{transform:translate(-50%,0)}
+#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-200%);background:#fff;color:#111;padding:12px 18px;border-radius:14px;font-weight:600;z-index:30;transition:transform .25s,opacity .25s,visibility .25s;max-width:calc(100% - 32px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;visibility:hidden;pointer-events:none}
+#toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
+@media (orientation:landscape) and (max-height:560px){body .lhero{padding:4px 0 10px;gap:2px}body .lhero .mk{width:56px;height:56px}body .lhero .brand{font-size:28px}body .lhero .tag{font-size:14px;margin:0}body .shero{height:130px}body .shero .hero{width:100px;height:100px}body .banner{min-height:0}body .banner .big{width:96px;height:96px}}
 .login{padding:20px 16px 40px}
 .lhero{display:grid;justify-items:center;gap:8px;padding:18px 0 22px;text-align:center}
 .lhero .mk{width:112px;height:112px}
