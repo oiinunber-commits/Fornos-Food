@@ -217,6 +217,19 @@ small{display:block;color:var(--mute);font-size:13px}
 .opt span{flex:1}
 #toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-200%);background:#fff;color:#111;padding:12px 18px;border-radius:14px;font-weight:600;z-index:30;transition:transform .25s,opacity .25s,visibility .25s;max-width:calc(100% - 32px);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;visibility:hidden;pointer-events:none}
 #toast.show{transform:translate(-50%,0);opacity:1;visibility:visible}
+@media (min-width:700px){
+#app{max-width:1100px;padding-left:12px;padding-right:12px}
+.bnav{max-width:1100px}
+.login{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px;align-items:center;align-content:center;max-width:940px;margin:0 auto;min-height:100vh;min-height:100dvh}
+.login>.lhero{grid-row:1 / span 3;grid-column:1}
+.login>:not(.lhero){grid-column:2}
+#list,.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+#list>*,.grid2>*{margin-bottom:0!important}
+#list>.empty,.grid2>.empty,.grid2>.sec{grid-column:1/-1}
+.narrow{max-width:640px;margin-left:auto;margin-right:auto}
+.shero{border-radius:0 0 22px 22px}
+}
+@media (min-width:1000px){#list,.grid2{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (orientation:landscape) and (max-height:560px){body .lhero{padding:4px 0 10px;gap:2px}body .lhero .mk{width:56px;height:56px}body .lhero .brand{font-size:28px}body .lhero .tag{font-size:14px;margin:0}body .shero{height:130px}body .shero .hero{width:100px;height:100px}body .banner{min-height:0}body .banner .big{width:96px;height:96px}}
 .login{padding:20px 16px 40px}
 .lhero{display:grid;justify-items:center;gap:8px;padding:18px 0 22px;text-align:center}

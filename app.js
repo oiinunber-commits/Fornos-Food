@@ -258,7 +258,7 @@ function vStore() {
   if (!s || s.status !== 'ativa') return top('Loja', 'home') + '<p class="empty">Essa loja não está disponível.</p>';
   const tab = ui.tab || 'menu', fav = S.favs.includes(s.id);
   const secs = {}; s.items.filter(i => i.on).forEach(i => (secs[i.sec] = secs[i.sec] || []).push(i));
-  const menu = Object.keys(secs).length ? Object.entries(secs).map(([sec, items]) => `<h3 class="sec">${esc(sec)}</h3>${items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.desc)}</small><strong>${money(i.price)}</strong></span><button class="add" data-act="add" data-s="${s.id}" data-id="${esc(i.id)}" ${s.open ? '' : 'disabled'} aria-label="Adicionar ${esc(i.name)}">${ic('plus')}</button></div>`).join('')}`).join('') : '<p class="empty">Essa loja ainda não cadastrou o cardápio.</p>';
+  const menu = Object.keys(secs).length ? Object.entries(secs).map(([sec, items]) => `<h3 class="sec">${esc(sec)}</h3><div class="grid2">${items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.desc)}</small><strong>${money(i.price)}</strong></span><button class="add" data-act="add" data-s="${s.id}" data-id="${esc(i.id)}" ${s.open ? '' : 'disabled'} aria-label="Adicionar ${esc(i.name)}">${ic('plus')}</button></div>`).join('')}</div>`).join('') : '<p class="empty">Essa loja ainda não cadastrou o cardápio.</p>';
   const rev = `<div class="card" style="margin-top:12px"><p class="huge">${star.replace('width="14" height="14"', 'width="26" height="26"')} ${(+s.rating).toFixed(1)}</p><p class="mute">${pl(s.votes, 'avaliação', 'avaliações')}</p></div>`;
   return `<div class="shero" style="background:${bg(s)}"><button class="ib fl" data-act="go" data-v="home" aria-label="Voltar">${ic('back')}</button><button class="ib fr ${fav ? 'red' : ''}" data-act="fav" data-id="${s.id}" aria-label="${fav ? 'Tirar dos favoritos' : 'Favoritar'}">${ic('heart')}</button>${art(s.art, 'hero')}</div>
   <div class="pad">
@@ -272,7 +272,7 @@ function vStore() {
 function vCart() {
   if (!S.cart || !S.cart.items.length) return top('Meu carrinho', 'home') + `<div class="pad"><div class="empty big">${art('all','emp')}<p>Seu carrinho está vazio.</p><button class="btn" data-act="go" data-v="home">Ver lojas</button></div></div>`;
   const s = store(S.cart.storeId);
-  return top('Meu carrinho', 'store', S.cart.storeId) + `<div class="pad">
+  return top('Meu carrinho', 'store', S.cart.storeId) + `<div class="pad narrow">
     <p class="from">Pedido em <b>${esc(s?.name || '')}</b></p>
     ${S.cart.items.map(x => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(x.art)}</span><span class="info"><b>${esc(x.name)}</b><strong>${money(x.price * x.qty)}</strong></span><div class="qty"><button data-act="qty" data-id="${esc(x.id)}" data-n="-1" aria-label="${x.qty > 1 ? 'Diminuir' : 'Remover'}">${ic(x.qty > 1 ? 'minus' : 'trash', 18)}</button><span>${x.qty}</span><button data-act="qty" data-id="${esc(x.id)}" data-n="1" aria-label="Aumentar">${ic('plus',18)}</button></div></div>`).join('')}
     <button class="link" data-act="go" data-v="store" data-id="${esc(S.cart.storeId)}">${ic('plus',16)} Adicionar mais itens</button>
@@ -288,7 +288,7 @@ function vCheckout() {
   if (!f._i) { const a = S.addrs[0] || {}; Object.assign(f, {_i:1, name:S.me?.full_name || '', phone:phoneFmt(S.me?.phone || ''), street:a.street || '', hood:a.hood || '', ref:a.ref || '', pay:'pix', change:''}); }
   const h = hood(f.hood), sub = cartSub(), s = store(S.cart.storeId);
   const pays = [['pix','pix','Pix','Paga para a loja na hora da entrega'],['dinheiro','cash','Dinheiro','O entregador leva troco'],['cartao','card','Cartão na entrega','Crédito ou débito na maquininha']];
-  return top('Finalizar pedido', 'cart') + `<div class="pad">
+  return top('Finalizar pedido', 'cart') + `<div class="pad narrow">
     <h3 class="sec">Seus dados</h3>
     ${fld('name', 'Nome', 'autocomplete="name"')}
     ${fld('phone', 'WhatsApp com DDD', 'inputmode="tel" autocomplete="tel" placeholder="(91) 90000-0000"')}
@@ -341,7 +341,7 @@ function vTrack() {
   const done = st => ({aceito:['aceito','pronto','saiu','entregue'], saiu:['saiu','entregue'], entregue:['entregue']})[st].includes(o.status);
   const steps = [['Pedido feito', true, o.at], ['Preparando', done('aceito'), o.t.aceito], ['Saiu para entrega', done('saiu'), o.t.saiu], ['Entregue', done('entregue'), o.t.entregue]];
   const [mn, mx] = String(s?.time || '30-45').split('-').map(Number);
-  return top(`Pedido #${o.code}`, 'orders') + `<div class="pad">
+  return top(`Pedido #${o.code}`, 'orders') + `<div class="pad narrow">
     <div class="card stc"><p class="big">${esc(stLabel(o))}</p>${bad ? '' : o.status === 'entregue' ? `<p class="mute">Entregue às ${hm(o.t.entregue || o.at)}. Bom apetite!</p>` : `<p class="mute">Previsão de chegada: ${hm(o.at + (mn || 30) * MIN)} a ${hm(o.at + (mx || 45) * MIN)}</p>`}</div>
     ${bad ? '' : `<ol class="steps">${steps.map(([l, d, t]) => `<li class="${d ? 'done' : ''}"><span>${d ? ic('check',14) : ''}</span><b>${l}</b>${d && t ? `<small>${hm(t)}</small>` : ''}</li>`).join('')}</ol>`}
     ${!bad && o.status !== 'entregue' ? mapSvg(o) : ''}
@@ -364,15 +364,15 @@ function vTrack() {
 }
 function vOrders() {
   const l = S.orders.filter(o => o.clientId === S.user.id).sort((a, b) => b.at - a.at);
-  return top('Meus pedidos') + `<div class="pad">${l.length ? l.map(o => { const s = store(o.storeId); return `<button class="ocard" data-act="go" data-v="track" data-id="${o.id}"><span class="thumb" style="background:${bg(s)}">${art(s?.art)}</span><span class="info"><b>${esc(s?.name || 'Loja')}</b><small>#${o.code} · ${dm(o.at)} às ${hm(o.at)} · ${money(o.total)}</small>${pill(o)}</span>${ic('chev',18)}</button>`; }).join('') : `<div class="empty big">${art('all','emp')}<p>Você ainda não fez pedidos.</p><button class="btn" data-act="go" data-v="home">Fazer meu primeiro pedido</button></div>`}</div>`;
+  return top('Meus pedidos') + `<div class="pad grid2">${l.length ? l.map(o => { const s = store(o.storeId); return `<button class="ocard" data-act="go" data-v="track" data-id="${o.id}"><span class="thumb" style="background:${bg(s)}">${art(s?.art)}</span><span class="info"><b>${esc(s?.name || 'Loja')}</b><small>#${o.code} · ${dm(o.at)} às ${hm(o.at)} · ${money(o.total)}</small>${pill(o)}</span>${ic('chev',18)}</button>`; }).join('') : `<div class="empty big">${art('all','emp')}<p>Você ainda não fez pedidos.</p><button class="btn" data-act="go" data-v="home">Fazer meu primeiro pedido</button></div>`}</div>`;
 }
 function vFavs() {
   const l = S.stores.filter(s => s.status === 'ativa' && S.favs.includes(s.id));
-  return top('Favoritos') + `<div class="pad">${l.length ? l.map(storeCard).join('') : `<div class="empty big">${ic('heart',40)}<p>Toque no coração de uma loja para guardar aqui.</p></div>`}</div>`;
+  return top('Favoritos') + `<div class="pad grid2">${l.length ? l.map(storeCard).join('') : `<div class="empty big">${ic('heart',40)}<p>Toque no coração de uma loja para guardar aqui.</p></div>`}</div>`;
 }
 function vProfile() {
   const c = myCourier(), mine = S.stores.filter(s => s.ownerId === uidNow());
-  return top('Perfil') + `<div class="pad">
+  return top('Perfil') + `<div class="pad narrow">
     <div class="card prof"><span class="av lg">${esc(initials(S.me?.full_name))}</span><div><b>${esc(S.me?.full_name || 'Sem nome')}</b><small>${S.me?.phone ? esc(phoneFmt(S.me.phone)) : 'WhatsApp não informado'}</small></div></div>
     <section class="card" style="margin-top:12px">
       ${inp('u-name', 'Nome', S.me?.full_name, 'autocomplete="name"')}
@@ -437,7 +437,7 @@ function vLOrders() {
     return ''; };
   return top('Pedidos') + `<div class="pad">
     <div class="tabs">${[['novos','Novos'],['andamento','Andamento'],['feitos','Concluídos']].map(([k, t]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${t} (${G[k].length})</button>`).join('')}</div>
-    <div style="margin-top:12px">${G[tab].length ? G[tab].map(o => ordCard(o, act(o))).join('') : `<p class="empty">${tab === 'novos' ? (s.open ? 'Nenhum pedido novo. Quando chegar, toca um aviso.' : 'Sua loja está fechada. Abra no Painel para receber pedidos.') : 'Nada por aqui.'}</p>`}</div>
+    <div class="grid2" style="margin-top:12px">${G[tab].length ? G[tab].map(o => ordCard(o, act(o))).join('') : `<p class="empty">${tab === 'novos' ? (s.open ? 'Nenhum pedido novo. Quando chegar, toca um aviso.' : 'Sua loja está fechada. Abra no Painel para receber pedidos.') : 'Nada por aqui.'}</p>`}</div>
   </div>`;
 }
 function vLMenu() {
@@ -445,7 +445,7 @@ function vLMenu() {
   if (!s || s.status === 'pausada') return gateStore();
   return top('Cardápio') + `<div class="pad">
     <button class="btn" style="margin:6px 0 14px" data-act="iedit">${ic('plus')} Novo item</button>
-    ${s.items.length ? s.items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.sec)} · ${money(i.price)}</small><small>${i.on ? 'Disponível' : 'Esgotado'}</small></span><button class="swb ${i.on ? 'is-on' : ''}" data-act="ion" data-id="${esc(i.id)}" role="switch" aria-checked="${i.on}" aria-label="Disponível: ${esc(i.name)}"><span class="sw"></span></button><button class="ib" data-act="iedit" data-id="${esc(i.id)}" aria-label="Editar ${esc(i.name)}">${ic('edit',18)}</button></div>`).join('') : '<p class="empty">Cadastre o primeiro item do seu cardápio.</p>'}
+    ${s.items.length ? '<div class="grid2">' + s.items.map(i => `<div class="icard"><span class="thumb" style="background:${bg(s)}">${art(i.art)}</span><span class="info"><b>${esc(i.name)}</b><small>${esc(i.sec)} · ${money(i.price)}</small><small>${i.on ? 'Disponível' : 'Esgotado'}</small></span><button class="swb ${i.on ? 'is-on' : ''}" data-act="ion" data-id="${esc(i.id)}" role="switch" aria-checked="${i.on}" aria-label="Disponível: ${esc(i.name)}"><span class="sw"></span></button><button class="ib" data-act="iedit" data-id="${esc(i.id)}" aria-label="Editar ${esc(i.name)}">${ic('edit',18)}</button></div>`).join('') + '</div>' : '<p class="empty">Cadastre o primeiro item do seu cardápio.</p>'}
   </div>`;
 }
 function weeks(storeId, n = 4) {
@@ -454,7 +454,7 @@ function weeks(storeId, n = 4) {
 function vLFees() {
   const g = gateStore(); if (g) return g;
   const s = myStore(), W = weeks(s.id), cur = W[0];
-  return top('Taxas do Fornos Food') + `<div class="pad">
+  return top('Taxas do Fornos Food') + `<div class="pad narrow">
     <section class="card"><small>Semana de ${dm(cur.ws)} a ${dm(cur.ws + 6 * DAY)}</small>
       <p class="huge">${money(cur.due)}</p>
       <p class="mute">${pl(cur.n, 'pedido entregue', 'pedidos entregues')} · vendas de ${money(cur.v)} · taxa de ${String(S.cfg.pct).replace('.', ',')}%</p>
@@ -468,7 +468,7 @@ function vLFees() {
 function vLProfile() {
   const s = myStore();
   if (!s) return gateStore();
-  return top('Minha loja') + `<div class="pad">
+  return top('Minha loja') + `<div class="pad narrow">
     <p class="mute">Situação: <b>${esc(STN[s.status] || s.status)}</b></p>
     ${inp('p-name', 'Nome da loja', s.name, 'maxlength="80"')}
     ${sel('p-cat', 'Categoria', CATS, s.cat)}
@@ -503,7 +503,7 @@ function vCRides() {
   const c = myCourier(), r = myRide(), av = avail();
   return head('Entregador', c.name) + `<div class="pad">
     <button class="card toggle ${c.online ? 'is-on' : ''}" data-act="conline" role="switch" aria-checked="${c.online}"><span class="sw"></span><span><b>${c.online ? 'Você está online' : 'Você está offline'}</b><small>${c.online ? 'Recebendo corridas' : 'Toque para ficar online'}</small></span></button>
-    ${r ? rideCard(r) : c.online ? (av.length ? `<h3 class="sec">Corridas disponíveis</h3>${av.map(o => { const s = store(o.storeId); return `<article class="card offer"><div class="row sb"><b>${esc(s?.name || '')}</b><span class="fee">${money(o.fee)}</span></div>${s?.addr ? `<p class="mute">${ic('store',14)} ${esc(s.addr)}</p>` : ''}<p class="mute">${ic('pin',14)} Entrega no bairro ${esc(o.addr.hood)}</p><p class="mute">${pl(o.items.reduce((a, x) => a + x.qty, 0), 'item', 'itens')} · ${esc(PAY[o.pay])}</p><button class="btn" data-act="take" data-id="${o.id}">Aceitar corrida</button></article>`; }).join('')}` : `<div class="empty big">${ic('moto',44)}<p>Nenhuma corrida agora. Deixe o app aberto: quando uma loja marcar um pedido como pronto, toca um aviso.</p></div>`) : '<p class="empty">Fique online para ver as corridas.</p>'}
+    ${r ? rideCard(r) : c.online ? (av.length ? `<h3 class="sec">Corridas disponíveis</h3><div class="grid2">${av.map(o => { const s = store(o.storeId); return `<article class="card offer"><div class="row sb"><b>${esc(s?.name || '')}</b><span class="fee">${money(o.fee)}</span></div>${s?.addr ? `<p class="mute">${ic('store',14)} ${esc(s.addr)}</p>` : ''}<p class="mute">${ic('pin',14)} Entrega no bairro ${esc(o.addr.hood)}</p><p class="mute">${pl(o.items.reduce((a, x) => a + x.qty, 0), 'item', 'itens')} · ${esc(PAY[o.pay])}</p><button class="btn" data-act="take" data-id="${o.id}">Aceitar corrida</button></article>`; }).join('')}</div>` : `<div class="empty big">${ic('moto',44)}<p>Nenhuma corrida agora. Deixe o app aberto: quando uma loja marcar um pedido como pronto, toca um aviso.</p></div>`) : '<p class="empty">Fique online para ver as corridas.</p>'}
   </div>`;
 }
 function vCEarn() {
@@ -523,7 +523,7 @@ function vCEarn() {
 function vCProfile() {
   const c = myCourier();
   if (!c) return gateCourier();
-  return top('Meu perfil') + `<div class="pad">
+  return top('Meu perfil') + `<div class="pad narrow">
     <div class="card prof"><span class="av lg">${esc(initials(c.name))}</span><div><b>${esc(c.name)}</b><small>${star} ${(+c.rating).toFixed(1)} · ${pl(c.votes, 'avaliação', 'avaliações')} · ${esc(STN[c.status] || c.status)}</small></div></div>
     ${inp('k-name', 'Nome', c.name)}
     ${inp('k-phone', 'WhatsApp', phoneFmt(c.phone), 'inputmode="tel"')}
@@ -553,7 +553,7 @@ function vADash() {
 }
 function vAStores() {
   const l = S.stores.slice().sort((a, b) => (a.status === 'pendente' ? -1 : 0) - (b.status === 'pendente' ? -1 : 0));
-  return top('Lojas') + `<div class="pad">${l.map(s => { const w = weeks(s.id, 1)[0];
+  return top('Lojas') + `<div class="pad grid2">${l.map(s => { const w = weeks(s.id, 1)[0];
     return `<article class="card ent"><div class="row"><span class="thumb" style="background:${bg(s)}">${art(s.art)}</span><span class="info"><b>${esc(s.name)}</b><small>${esc(s.cat)} · ${s.open ? 'aberta' : 'fechada'} · ${pl(s.items.length, 'item', 'itens')}</small><span class="pill ${esc(s.status)}">${esc(STN[s.status] || s.status)}</span></span><span class="row g8">${contact(s.phone)}</span></div>
       ${s.status === 'pendente' ? `<div class="acts"><button class="btn sm ghost" data-act="sstat" data-id="${s.id}" data-s="removida">Recusar</button><button class="btn sm" data-act="sstat" data-id="${s.id}" data-s="ativa">Aprovar</button></div>` : `
       <p class="mute">Semana: ${pl(w.n, 'pedido', 'pedidos')} · ${money(w.v)} · taxa ${money(w.due)} ${w.due ? `<b class="${w.paid ? 'okc' : 'warnc'}">${w.paid ? 'paga' : 'pendente'}</b>` : ''}</p>
@@ -563,14 +563,14 @@ function vAStores() {
 function vACouriers() {
   const w0 = sow(Date.now());
   const l = S.couriers.filter(c => c.status !== 'removido').sort((a, b) => (a.status === 'pendente' ? -1 : 0) - (b.status === 'pendente' ? -1 : 0));
-  return top('Entregadores') + `<div class="pad">${l.map(c => { const n = S.orders.filter(o => o.courierId === c.id && o.status === 'entregue' && o.at >= w0);
+  return top('Entregadores') + `<div class="pad grid2">${l.map(c => { const n = S.orders.filter(o => o.courierId === c.id && o.status === 'entregue' && o.at >= w0);
     return `<article class="card ent"><div class="row"><span class="av">${esc(initials(c.name))}</span><span class="info"><b>${esc(c.name)}</b><small>${esc(c.vehicle)}${c.plate ? ' · ' + esc(c.plate) : ''} · ${c.online ? 'online' : 'offline'}</small><span class="pill ${esc(c.status)}">${esc(STN[c.status] || c.status)}</span></span><span class="row g8">${contact(c.phone)}</span></div>
       ${c.status === 'pendente' ? `<div class="acts"><button class="btn sm ghost" data-act="cstat" data-id="${c.id}" data-s="removido">Recusar</button><button class="btn sm" data-act="cstat" data-id="${c.id}" data-s="ativo">Aprovar</button></div>` : `<p class="mute">Semana: ${pl(n.length, 'entrega', 'entregas')} · ${money(n.reduce((a, o) => a + o.fee, 0))} em taxas</p><div class="acts"><button class="btn sm ghost" data-act="cstat" data-id="${c.id}" data-s="${c.status === 'pausado' ? 'ativo' : 'pausado'}">${c.status === 'pausado' ? 'Reativar' : 'Pausar'}</button><button class="btn sm ghost" data-act="cstat" data-id="${c.id}" data-s="removido">Remover</button></div>`}
     </article>`; }).join('') || '<p class="empty">Nenhum entregador cadastrado ainda.</p>'}</div>`;
 }
 function vACfg() {
   if (!ui.hoods) ui.hoods = S.hoods.map(h => ({...h}));
-  return top('Ajustes') + `<div class="pad">
+  return top('Ajustes') + `<div class="pad narrow">
     <section class="card">
       ${inp('c-pct', 'Taxa do Fornos Food sobre as vendas (%)', String(S.cfg.pct).replace('.', ','), 'inputmode="decimal"')}
       ${inp('c-pix', 'Sua chave Pix (as lojas pagam a taxa nela)', S.cfg.pix, 'placeholder="CPF, e-mail, telefone ou chave aleatória" maxlength="120"')}
